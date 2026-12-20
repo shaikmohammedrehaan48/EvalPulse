@@ -1,3 +1,5 @@
+[EvalPulse_demo_video.webm](https://github.com/user-attachments/assets/e7ac796a-ac74-47ba-9568-8921a1c851f2)
+
 # EvalPulse
 
 A lightweight local web app for side-by-side LLM output evaluation.
