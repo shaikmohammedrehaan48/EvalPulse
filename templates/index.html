@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {% if evaluation is defined %}
+    Evaluation #{{ evaluation.id }} · EvalPulse
+  {% else %}
+    Evaluate · EvalPulse
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">LLM OUTPUT & HALLUCINATION EVALUATOR</p>
+
+  {% if readonly %}
+    <div class="heading-row">
+      <div>
+        <h1>Evaluation #{{ evaluation.id }}</h1>
+        <p class="muted">{{ evaluation.created_at }}</p>
+      </div>
+      <a class="button secondary" href="{{ url_for('index') }}">
+        New evaluation
+      </a>
+    </div>
+  {% else %}
+    <h1>Two responses. One clear verdict.</h1>
+    <p class="muted">
+      Compare grounding, correctness, and instruction following.
+    </p>
+  {% endif %}
+</section>
+
+{% if error %}
+  <div class="alert error" role="alert">{{ error }}</div>
+{% endif %}
+
+{% if result %}
+<section class="results" aria-labelledby="results-title">
+  <div class="section-heading">
+    <h2 id="results-title">Evaluation breakdown</h2>
+    <span class="badge winner-badge">
+      {% if result.winner == "Tie" %}
+        Tie
+      {% else %}
+        Winner: Response {{ result.winner }}
+      {% endif %}
+    </span>
+  </div>
+
+  <div class="comparison-grid">
+    {% for letter, key, issues_key in [
+      ("A", "response_a", "key_issues_a"),
+      ("B", "response_b", "key_issues_b")
+    ] %}
+      <article class="panel scorecard {{ 'winning' if result.winner == letter else '' }}">
+        <div class="card-heading">
+          <h3><span class="response-letter">{{ letter }}</span> Response {{ letter }}</h3>
+          {% if result.winner == letter %}
+            <span class="small-badge">PREFERRED</span>
+          {% endif %}
+        </div>
+
+        <dl class="score-list">
+          {% for criterion, label in criteria %}
+            {% set score = result[key][criterion] %}
+            <div class="score-row">
+              <dt>{{ label }}</dt>
+              <dd class="score-value score-{{ score }}">
+                {{ score }}<span>/5</span>
+              </dd>
+            </div>
+          {% endfor %}
+        </dl>
+
+        <div class="issues">
+          <h4>Key issues</h4>
+          {% if result[issues_key] %}
+            <ul>
+              {% for issue in result[issues_key] %}
+                <li>{{ issue }}</li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="no-issues">No specific issues identified by the judge.</p>
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+
+  <article class="panel verdict-panel">
+    <p class="eyebrow">JUDGE'S JUSTIFICATION</p>
+    <p class="justification">{{ result.justification }}</p>
+    <div class="result-meta">
+      <span>Judge: <code>{{ model_used }}</code></span>
+      {% if evaluation is defined %}
+        <span>Saved locally · #{{ evaluation.id }}</span>
+      {% endif %}
+    </div>
+
+    {% if result.get("_meta", {}).get("fallback_used") %}
+      <p class="fallback-note">
+        Fallback provider used.
+        {{ result["_meta"]["fallback_reason"] }}
+      </p>
+    {% endif %}
+  </article>
+
+  <p class="disclaimer">
+    AI-generated assessment—not verified truth. Code is reviewed, not executed.
+    Without reference context, grounding relies on the judge's knowledge.
+  </p>
+</section>
+{% endif %}
+
+{% if readonly %}
+<section class="panel submitted-inputs">
+  <h2>Submitted inputs</h2>
+
+  {% for key, label in [
+    ("prompt", "Prompt"),
+    ("reference_context", "Reference context"),
+    ("response_a", "Response A"),
+    ("response_b", "Response B")
+  ] %}
+    <details {% if key == "prompt" %}open{% endif %}>
+      <summary>{{ label }}</summary>
+      <pre class="input-preview">{{ inputs[key] or "Not provided." }}</pre>
+    </details>
+  {% endfor %}
+</section>
+
+{% else %}
+<form id="evaluation-form"
+      method="post"
+      action="{{ url_for('index') }}"
+      aria-busy="false">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <section class="panel input-panel">
+    <div class="section-heading">
+      <h2>Task context</h2>
+      <span class="subtle-tag">{{ judge_provider|upper }} JUDGE</span>
+    </div>
+
+    <div class="field">
+      <label for="prompt">Prompt <span class="required">*</span></label>
+      <textarea id="prompt"
+                name="prompt"
+                rows="4"
+                required
+                maxlength="{{ max_field_length }}"
+                placeholder="Paste the original question or coding task…">{{ inputs.prompt }}</textarea>
+    </div>
+
+    <div class="field">
+      <label for="reference_context">
+        Reference context <span class="optional">optional</span>
+      </label>
+      <textarea id="reference_context"
+                name="reference_context"
+                rows="3"
+                maxlength="{{ max_field_length }}"
+                placeholder="Paste facts or a document excerpt the answers should stick to…">{{ inputs.reference_context }}</textarea>
+    </div>
+  </section>
+
+  <div class="comparison-grid response-inputs">
+    <section class="panel">
+      <label class="response-label" for="response_a">
+        <span class="response-letter">A</span>
+        Response A <span class="required">*</span>
+      </label>
+      <textarea id="response_a"
+                name="response_a"
+                rows="12"
+                required
+                maxlength="{{ max_field_length }}"
+                spellcheck="false"
+                placeholder="Paste the first AI response…">{{ inputs.response_a }}</textarea>
+    </section>
+
+    <section class="panel">
+      <label class="response-label" for="response_b">
+        <span class="response-letter">B</span>
+        Response B <span class="required">*</span>
+      </label>
+      <textarea id="response_b"
+                name="response_b"
+                rows="12"
+                required
+                maxlength="{{ max_field_length }}"
+                spellcheck="false"
+                placeholder="Paste the second AI response…">{{ inputs.response_b }}</textarea>
+    </section>
+  </div>
+
+  <div class="submit-row">
+    <p class="privacy-note">
+      Inputs are sent to {{ judge_provider|capitalize }}.
+      {% if fallback_enabled %}
+        Fallback is enabled and may send them to the other provider.
+      {% endif %}
+      Completed evaluations are saved in local SQLite.
+    </p>
+
+    <button class="button primary" type="submit">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="button-label">Evaluate Responses</span>
+      <span class="button-arrow" aria-hidden="true">→</span>
+    </button>
+  </div>
+
+  <p class="disclaimer">
+    Use public, synthetic, or authorized content. This is a practice tool,
+    not an official Outlier evaluator.
+  </p>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}EvalPulse{% endblock %}</title>
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <nav class="nav container" aria-label="Main navigation">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark" aria-hidden="true">◈</span>
+        EvalPulse
+        <span class="local-tag">LOCAL</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="{{ url_for('index') }}"
+           class="{{ 'active' if request.endpoint in ['index', 'evaluation_detail'] else '' }}">
+          Evaluate
+        </a>
+        <a href="{{ url_for('history') }}"
+           class="{{ 'active' if request.endpoint == 'history' else '' }}">
+          History
+        </a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container footer">
+    <span>EvalPulse · Side-by-side evaluation practice</span>
+    <span>Local history. Cloud-based judge.</span>
+  </footer>
+
+  <script>
+    const form = document.getElementById("evaluation-form");
+
+    function resetLoading() {
+      if (!form) return;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = false;
+      button.classList.remove("loading");
+      button.querySelector(".button-label").textContent = "Evaluate Responses";
+      form.setAttribute("aria-busy", "false");
+    }
+
+    if (form) {
+      form.addEventListener("submit", () => {
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        button.classList.add("loading");
+        button.querySelector(".button-label").textContent = "Evaluating…";
+        form.setAttribute("aria-busy", "true");
+      });
+    }
+
+    window.addEventListener("pageshow", resetLoading);
+  </script>
+</body>
+</html>

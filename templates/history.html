@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}History · EvalPulse{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">LOCAL EVALUATION LOG</p>
+  <div class="heading-row">
+    <div>
+      <h1>Evaluation history</h1>
+      <p class="muted">
+        {{ total }} completed evaluation{{ "" if total == 1 else "s" }}.
+        Click a prompt to view its full breakdown.
+      </p>
+    </div>
+    <a class="button secondary" href="{{ url_for('index') }}">
+      New evaluation
+    </a>
+  </div>
+</section>
+
+{% if evaluations %}
+<section class="panel table-panel">
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Run</th>
+          <th scope="col">Prompt</th>
+          <th scope="col">Winner</th>
+          <th scope="col">Judge model</th>
+          <th scope="col">Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for evaluation in evaluations %}
+        <tr>
+          <td class="muted">#{{ evaluation.id }}</td>
+          <td class="prompt-cell">
+            <a href="{{ url_for('evaluation_detail', evaluation_id=evaluation.id) }}">
+              {{ evaluation.prompt|truncate(100, true) }}
+            </a>
+          </td>
+          <td>
+            <span class="badge {{ 'tie-badge' if evaluation.winner == 'Tie' else 'winner-badge' }}">
+              {{ "Tie" if evaluation.winner == "Tie" else "Response " ~ evaluation.winner }}
+            </span>
+          </td>
+          <td><code>{{ evaluation.model_used }}</code></td>
+          <td class="date-cell muted">{{ evaluation.created_at }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="pagination">
+  {% if page > 1 %}
+    <a class="button secondary"
+       href="{{ url_for('history', page=page - 1) }}">← Previous</a>
+  {% endif %}
+  <span class="muted">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}
+    <a class="button secondary"
+       href="{{ url_for('history', page=page + 1) }}">Next →</a>
+  {% endif %}
+</div>
+
+{% else %}
+<section class="panel empty-state">
+  <div class="empty-icon" aria-hidden="true">◈</div>
+  <h2>Your first verdict starts here.</h2>
+  <p class="muted">
+    Completed evaluations will appear here automatically.
+  </p>
+  <a class="button primary" href="{{ url_for('index') }}">
+    Evaluate responses →
+  </a>
+</section>
+{% endif %}
+{% endblock %}
